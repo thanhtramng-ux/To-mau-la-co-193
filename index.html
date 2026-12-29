@@ -972,6 +972,19 @@
         const paletteListEl = document.getElementById('palette-list');
         const winModalEl = document.getElementById('win-modal');
         const resetModalEl = document.getElementById('reset-modal');
+        const pickerModalEl = document.getElementById('picker-modal');
+        const continentChipsEl = document.getElementById('continent-chips');
+        const statusChipsEl = document.getElementById('status-chips');
+        const flagGridEl = document.getElementById('flag-grid');
+
+        function updateProgressUI() {
+            const done = completedFlagIds.size;
+            const total = FLAGS.length;
+            const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+            if (progressTextEl) progressTextEl.textContent = `Đã tô: ${done} / ${total} lá cờ`;
+            if (progressBarFillEl) progressBarFillEl.style.width = `${pct}%`;
+            if (flagCounterEl) flagCounterEl.textContent = `${currentIndex + 1} / ${total}`;
+        }
 
         function renderFlagStrip() {
             if (!flagStripEl) return;
