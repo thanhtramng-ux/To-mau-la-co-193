@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tô Màu 193 Lá Cờ Thế Giới Theo Số</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phông chữ tròn trịa thân thiện cho trẻ nhỏ -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef9c3 50%, #fce7f3 100%);
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        .font-display {
+            font-family: 'Baloo 2', 'Nunito', sans-serif;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Hiệu ứng nút bấm nổi 3D */
+        .btn-3d {
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+        }
+
+        /* Hiệu ứng rung lắc khi chạm sai */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        /* Hiệu ứng nảy nhẹ khi tô đúng */
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.025); }
+            100% { transform: scale(1); }
+        }
+        .animate-pop {
+            animation: pop 0.25s ease-out;
+        }
+
+        /* Nhấp nháy gợi ý vùng cần tô */
+        @keyframes hintPulse {
+            0%, 100% { fill: #f8fafc; stroke: #334155; }
+            50% { fill: #fef08a; stroke: #eab308; }
+        }
+        .hint-active {
+            animation: hintPulse 0.65s ease-in-out infinite;
+        }
+
+        /* Nút màu đang chọn nổi bật */
+        .color-btn-selected {
+            transform: scale(1.16) translateY(-4px);
+            box-shadow: 0 0 0 4px #ffffff, 0 0 0 8px #0284c7, 0 12px 24px rgba(2, 132, 199, 0.35);
+            z-index: 10;
+        }
+
+        .flag-region {
+            cursor: pointer;
+            transition: fill 0.2s ease, opacity 0.12s ease;
+        }
+        .flag-region:active {
+            opacity: 0.85;
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-2.5 sm:p-4">
+
+    <!-- Canvas pháo hoa giấy -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- KHUNG ỨNG DỤNG -->
+    <div class="w-full max-w-3xl flex flex-col gap-2.5 flex-1">
+
+        <!-- HEADER: Tiêu đề, Thanh tiến độ tổng, Nút chọn cờ, Âm thanh & Đặt lại -->
+        <header class="bg-white/95 backdrop-blur-sm rounded-3xl px-3.5 py-2.5 shadow-md border-2 border-white flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl sm:text-3xl leading-none">🌍</span>
+                    <div class="leading-tight">
+                        <h1 class="font-display text-lg sm:text-2xl font-extrabold text-sky-600">
+                            Tô Màu 193 Lá Cờ
+                        </h1>
+                        <p id="progress-text" class="text-[11px] sm:text-xs font-extrabold text-slate-500">
+                            Đã tô: 0 / 193 lá cờ
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button id="sound-toggle-btn" class="btn-3d w-10 h-10 rounded-full bg-sky-100 border-2 border-sky-300 text-lg flex items-center justify-center shadow-sm" title="Bật/Tắt âm thanh">
+                        🔊
+                    </button>
+                    <button id="open-reset-btn" class="btn-3d w-10 h-10 rounded-full bg-rose-100 border-2 border-rose-300 text-lg flex items-center justify-center shadow-sm" title="Đặt lại tiến độ">
+                        🗑️
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dòng 2: Thanh trượt ngang chứa hình các lá cờ nhỏ để bé kéo chọn bất kỳ lá cờ nào -->
+            <div id="flag-strip" class="flex items-center gap-2 overflow-x-auto hide-scrollbar py-1 px-0.5 -mx-0.5 scroll-smooth">
+                <!-- JS tự động render 193 lá cờ nhỏ -->
+            </div>
+
+            <!-- Thanh tiến độ tổng -->
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden border border-white shadow-inner">
+                <div id="progress-bar-fill" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+            </div>
+        </header>
+
+        <!-- MAIN: Tên quốc gia + Ảnh mẫu + Công cụ + Khung SVG tô màu -->
+        <main id="flag-card" class="bg-white/95 backdrop-blur-sm rounded-3xl p-3 sm:p-4 shadow-xl border-4 border-white flex flex-col gap-3 flex-1 justify-center">
+            <!-- Thanh thông tin quốc gia -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <!-- Ô Ảnh mẫu lá cờ nhỏ -->
+                    <div class="flex flex-col items-center bg-slate-50 border-2 border-slate-300 rounded-2xl p-1 shrink-0 shadow-sm" title="Ảnh mẫu lá cờ">
+                        <div class="w-16 sm:w-20 aspect-[3/2] rounded-lg overflow-hidden border-2 border-slate-700 bg-white">
+                            <svg id="sample-svg" viewBox="0 0 600 400" class="w-full h-full block"></svg>
+                        </div>
+                        <span class="text-[10px] font-black text-slate-600 uppercase mt-0.5 leading-none">Mẫu</span>
+                    </div>
+
+                    <div class="min-w-0">
+                        <span id="continent-badge" class="inline-block text-[11px] font-extrabold text-sky-700 bg-sky-100 px-2.5 py-0.5 rounded-full">
+                            Châu Á
+                        </span>
+                        <div class="flex items-baseline gap-2 flex-wrap">
+                            <h2 id="country-name" class="font-display text-xl sm:text-3xl font-extrabold text-slate-800 leading-tight">
+                                Việt Nam
+                            </h2>
+                            <span id="country-name-en" class="text-sm sm:text-lg font-extrabold text-sky-600 leading-tight">
+                                (Vietnam)
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Các nút chức năng: Loa, Gợi ý, Tô lại -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button id="speak-btn" class="btn-3d w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-emerald-400 hover:bg-emerald-500 text-white border-b-4 border-emerald-600 flex items-center justify-center text-xl shadow-md" title="Đọc tên quốc gia">
+                        🔊
+                    </button>
+                    <button id="hint-btn" class="btn-3d h-11 sm:h-12 px-3 sm:px-3.5 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold border-b-4 border-amber-600 flex items-center gap-1 text-sm shadow-md" title="Gợi ý vị trí cần tô">
+                        <span class="text-lg">💡</span>
+                        <span class="hidden sm:inline">Gợi ý</span>
+                    </button>
+                    <button id="replay-flag-btn" class="btn-3d w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-orange-400 hover:bg-orange-500 text-white border-b-4 border-orange-600 flex items-center justify-center text-lg shadow-md" title="Tô lại lá cờ này">
+                        🔄
+                    </button>
+                </div>
+            </div>
+
+            <!-- Khung SVG lá cờ lớn -->
+            <div class="w-full max-w-2xl mx-auto aspect-[3/2] bg-slate-100 border-4 border-slate-800 rounded-2xl overflow-hidden shadow-inner">
+                <svg id="flag-svg" viewBox="0 0 600 400" class="w-full h-full block"></svg>
+            </div>
+
+            <p class="text-center text-xs sm:text-sm font-bold text-slate-500">
+                Chọn nút màu bên dưới rồi chạm vào đúng ô số trên lá cờ nhé!
+            </p>
+        </main>
+
+        <!-- FOOTER: Bảng màu gắn số + Nút Trước / Tiếp -->
+        <footer class="bg-white/95 backdrop-blur-sm rounded-3xl p-3 sm:p-4 shadow-lg border-4 border-white flex flex-col gap-2.5">
+            <div id="palette-list" class="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
+                <!-- JS render bảng màu -->
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t-2 border-dashed border-slate-200">
+                <button id="prev-btn" class="btn-3d px-4 py-2 rounded-full bg-slate-100 text-slate-700 font-extrabold text-sm border-b-4 border-slate-300">
+                    ⬅️ Trước
+                </button>
+                <span id="flag-counter" class="text-xs sm:text-sm font-black text-slate-500">1 / 193</span>
+                <button id="next-btn" class="btn-3d px-4 py-2 rounded-full bg-sky-500 text-white font-extrabold text-sm border-b-4 border-sky-700">
+                    Cờ tiếp theo ➡️
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- MODAL / DRAWER CHỌN CỜ (193 QUỐC GIA) -->
+    <div id="picker-modal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-sm z-40 hidden items-center justify-center p-3">
+        <div class="bg-white w-full max-w-3xl max-h-[88dvh] rounded-3xl border-4 border-sky-100 shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-4 py-3 bg-sky-50 border-b-2 border-sky-100 flex items-center justify-between gap-2">
+                <h3 class="font-display text-xl font-extrabold text-sky-700">🗂️ Danh sách 193 lá cờ</h3>
+                <button id="close-picker-btn" class="btn-3d px-3.5 py-1.5 rounded-full bg-slate-200 text-slate-700 font-extrabold text-sm border-b-2 border-slate-300">
+                    Đóng ✕
+                </button>
+            </div>
+
+            <div class="p-3 border-b-2 border-slate-100 flex flex-col gap-2">
+                <!-- Thanh tìm kiếm nhanh -->
+                <div class="relative">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">🔍</span>
+                    <input
+                        id="search-input"
+                        type="text"
+                        placeholder="Tìm tên nước (vd: Việt Nam, Nhật Bản, Pháp, Mỹ)..."
+                        class="w-full pl-10 pr-4 py-2.5 rounded-full border-2 border-sky-200 focus:border-sky-500 outline-none text-sm font-bold text-slate-800"
+                    >
+                </div>
+
+                <!-- Bộ lọc 5 châu lục -->
+                <div id="continent-chips" class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5"></div>
+                <!-- Bộ lọc trạng thái -->
+                <div id="status-chips" class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar"></div>
+            </div>
+
+            <div id="flag-grid" class="p-3 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+        </div>
+    </div>
+
+    <!-- MODAL CHÚC MỪNG KHI HOÀN THÀNH -->
+    <div id="win-modal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 text-center shadow-2xl border-4 border-amber-300">
+            <div class="text-6xl mb-1 animate-bounce">🏆</div>
+            <h3 class="font-display text-3xl font-extrabold text-amber-500">Bé giỏi quá!</h3>
+            <p class="text-sm font-bold text-slate-500 mt-1">Bé đã tô xong lá cờ</p>
+            <div id="win-country-name" class="font-display text-3xl font-extrabold text-sky-600 mt-1">Việt Nam</div>
+            <div id="win-country-name-en" class="text-base font-extrabold text-slate-500 mb-1">(Vietnam)</div>
+
+            <div class="w-36 aspect-[3/2] mx-auto my-3 rounded-xl overflow-hidden border-4 border-slate-800 shadow-md bg-white">
+                <svg id="win-sample-svg" viewBox="0 0 600 400" class="w-full h-full block"></svg>
+            </div>
+
+            <button id="win-speak-btn" class="btn-3d inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sky-100 text-sky-700 font-extrabold text-sm border-2 border-sky-300 mb-4">
+                🔊 Nghe đọc lại
+            </button>
+
+            <div class="flex gap-2.5">
+                <button id="win-replay-btn" class="btn-3d flex-1 py-3 rounded-2xl bg-amber-400 text-slate-900 font-black text-base border-b-4 border-amber-600 shadow-md">
+                    🔄 Tô lại
+                </button>
+                <button id="win-next-btn" class="btn-3d flex-1 py-3 rounded-2xl bg-emerald-500 text-white font-black text-base border-b-4 border-emerald-700 shadow-md">
+                    Tiếp theo ➡️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL XÁC NHẬN ĐẶT LẠI TIẾN ĐỘ (KHÔNG DÙNG confirm/alert) -->
+    <div id="reset-modal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 text-center shadow-2xl border-4 border-rose-200">
+            <div class="text-5xl mb-2">🗑️</div>
+            <h3 class="font-display text-2xl font-extrabold text-rose-600">Đặt lại tiến độ?</h3>
+            <p class="text-sm font-bold text-slate-500 mt-2">
+                Tất cả các lá cờ đã tô xong sẽ được xóa để bé tô lại từ đầu nhé!
+            </p>
+            <div class="flex gap-2.5 mt-5">
+                <button id="cancel-reset-btn" class="btn-3d flex-1 py-3 rounded-2xl bg-slate-200 text-slate-700 font-black text-base border-b-4 border-slate-300">
+                    Hủy
+                </button>
+                <button id="confirm-reset-btn" class="btn-3d flex-1 py-3 rounded-2xl bg-rose-500 text-white font-black text-base border-b-4 border-rose-700">
+                    Xóa hết
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. HELPER SINH BỐ CỤC SVG THÔNG MINH
+        // ==========================================
+        const LIGHT_COLORS = new Set([
+            '#FFFFFF', '#FFFF00', '#FFD700', '#FFCE00', '#FCD116', '#FDDA24',
+            '#FECC00', '#FFDE00', '#FFDF00', '#FFCC00', '#F6B40E', '#F1BF00',
+            '#F9DD16', '#FCDF00', '#FECB00', '#FCDD09', '#F7E017', '#FFD520'
+        ]);
+
+        function getContrastText(hex) {
+            return LIGHT_COLORS.has(String(hex).toUpperCase()) ? '#1E293B' : '#FFFFFF';
+        }
+
+        function starPoints(cx, cy, outerR, innerR, points = 5) {
+            const pts = [];
+            const step = Math.PI / points;
+            let angle = -Math.PI / 2;
+            for (let i = 0; i < points * 2; i++) {
+                const r = i % 2 === 0 ? outerR : innerR;
+                pts.push(`${Math.round(cx + Math.cos(angle) * r)},${Math.round(cy + Math.sin(angle) * r)}`);
+                angle += step;
+            }
+            return pts.join(' ');
+        }
+
+        function buildLayoutShapes(layout, c) {
+            const c1 = c[0] || '#DC2626';
+            const c2 = c[1] || '#FFFFFF';
+            const c3 = c[2] || '#1D4ED8';
+            const c4 = c[3] || '#FCD116';
+
+            switch (layout) {
+                case 'h2':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 200 }, labelPos: { x: 300, y: 100 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 200, width: 600, height: 200 }, labelPos: { x: 300, y: 300 } }
+                    ];
+                case 'v2':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 300, height: 400 }, labelPos: { x: 150, y: 200 } },
+                        { type: 'rect', color: c2, attrs: { x: 300, y: 0, width: 300, height: 400 }, labelPos: { x: 450, y: 200 } }
+                    ];
+                case 'h3':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 133.4 }, labelPos: { x: 300, y: 67 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 133.4, width: 600, height: 133.2 }, labelPos: { x: 300, y: 200 } },
+                        { type: 'rect', color: c3, attrs: { x: 0, y: 266.6, width: 600, height: 133.4 }, labelPos: { x: 300, y: 333 } }
+                    ];
+                case 'v3':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 200, height: 400 }, labelPos: { x: 100, y: 200 } },
+                        { type: 'rect', color: c2, attrs: { x: 200, y: 0, width: 200, height: 400 }, labelPos: { x: 300, y: 200 } },
+                        { type: 'rect', color: c3, attrs: { x: 400, y: 0, width: 200, height: 400 }, labelPos: { x: 500, y: 200 } }
+                    ];
+                case 'h3_wide':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 100 }, labelPos: { x: 300, y: 50 }, fontSize: 40 },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 100, width: 600, height: 200 }, labelPos: { x: 300, y: 200 } },
+                        { type: 'rect', color: c3, attrs: { x: 0, y: 300, width: 600, height: 100 }, labelPos: { x: 300, y: 350 }, fontSize: 40 }
+                    ];
+                case 'h4':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 100 }, labelPos: { x: 300, y: 50 }, fontSize: 38 },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 100, width: 600, height: 100 }, labelPos: { x: 300, y: 150 }, fontSize: 38 },
+                        { type: 'rect', color: c3, attrs: { x: 0, y: 200, width: 600, height: 100 }, labelPos: { x: 300, y: 250 }, fontSize: 38 },
+                        { type: 'rect', color: c4, attrs: { x: 0, y: 300, width: 600, height: 100 }, labelPos: { x: 300, y: 350 }, fontSize: 38 }
+                    ];
+                case 'h5':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 67 }, labelPos: { x: 300, y: 34 }, fontSize: 34 },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 67, width: 600, height: 67 }, labelPos: { x: 300, y: 100 }, fontSize: 34 },
+                        { type: 'rect', color: c3, attrs: { x: 0, y: 134, width: 600, height: 132 }, labelPos: { x: 300, y: 200 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 266, width: 600, height: 67 }, labelPos: { x: 300, y: 300 }, fontSize: 34 },
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 333, width: 600, height: 67 }, labelPos: { x: 300, y: 366 }, fontSize: 34 }
+                    ];
+                case 'h3_star':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 133.4 }, labelPos: { x: 300, y: 67 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 133.4, width: 600, height: 133.2 }, labelPos: { x: 115, y: 200 } },
+                        { type: 'rect', color: c3, attrs: { x: 0, y: 266.6, width: 600, height: 133.4 }, labelPos: { x: 300, y: 333 } },
+                        { type: 'polygon', color: c4, attrs: { points: starPoints(300, 200, 56, 22, 5) }, labelPos: { x: 300, y: 204 }, fontSize: 36 }
+                    ];
+                case 'h3_circle':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 133.4 }, labelPos: { x: 300, y: 67 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 133.4, width: 600, height: 133.2 }, labelPos: { x: 115, y: 200 } },
+                        { type: 'rect', color: c3, attrs: { x: 0, y: 266.6, width: 600, height: 133.4 }, labelPos: { x: 300, y: 333 } },
+                        { type: 'circle', color: c4, attrs: { cx: 300, cy: 200, r: 46 }, labelPos: { x: 300, y: 200 }, fontSize: 36 }
+                    ];
+                case 'v3_circle':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 200, height: 400 }, labelPos: { x: 100, y: 200 } },
+                        { type: 'rect', color: c2, attrs: { x: 200, y: 0, width: 200, height: 400 }, labelPos: { x: 300, y: 82 }, fontSize: 40 },
+                        { type: 'rect', color: c3, attrs: { x: 400, y: 0, width: 200, height: 400 }, labelPos: { x: 500, y: 200 } },
+                        { type: 'circle', color: c4, attrs: { cx: 300, cy: 200, r: 48 }, labelPos: { x: 300, y: 200 }, fontSize: 36 }
+                    ];
+                case 'v3_star':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 200, height: 400 }, labelPos: { x: 100, y: 200 } },
+                        { type: 'rect', color: c2, attrs: { x: 200, y: 0, width: 200, height: 400 }, labelPos: { x: 300, y: 82 }, fontSize: 40 },
+                        { type: 'rect', color: c3, attrs: { x: 400, y: 0, width: 200, height: 400 }, labelPos: { x: 500, y: 200 } },
+                        { type: 'polygon', color: c4, attrs: { points: starPoints(300, 200, 56, 22, 5) }, labelPos: { x: 300, y: 204 }, fontSize: 36 }
+                    ];
+                case 'circle_center':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 400 }, labelPos: { x: 100, y: 100 } },
+                        { type: 'circle', color: c2, attrs: { cx: 300, cy: 200, r: 112 }, labelPos: { x: 300, y: 200 }, fontSize: 52 }
+                    ];
+                case 'star_center':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 400 }, labelPos: { x: 100, y: 100 } },
+                        { type: 'polygon', color: c2, attrs: { points: starPoints(300, 200, 120, 48, 5) }, labelPos: { x: 300, y: 205 }, fontSize: 48 }
+                    ];
+                case 'crescent_star':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 400 }, labelPos: { x: 95, y: 95 } },
+                        { type: 'circle', color: c2, attrs: { cx: 270, cy: 200, r: 95 }, labelPos: { x: 200, y: 200 }, fontSize: 40 },
+                        { type: 'circle', color: c1, attrs: { cx: 305, cy: 200, r: 78 }, labelPos: { x: 305, y: 200 }, fontSize: 36 },
+                        { type: 'polygon', color: c2, attrs: { points: starPoints(390, 200, 44, 17, 5) }, labelPos: { x: 390, y: 203 }, fontSize: 28 }
+                    ];
+                case 'diamond':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 400 }, labelPos: { x: 90, y: 85 } },
+                        { type: 'polygon', color: c2, attrs: { points: '300,45 535,200 300,355 65,200' }, labelPos: { x: 145, y: 200 } },
+                        { type: 'circle', color: c3, attrs: { cx: 300, cy: 200, r: 80 }, labelPos: { x: 300, y: 200 } }
+                    ];
+                case 'nordic':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 400 }, labelPos: { x: 455, y: 85 } },
+                        { type: 'polygon', color: c2, attrs: { points: '170,0 250,0 250,160 600,160 600,240 250,240 250,400 170,400 170,240 0,240 0,160 170,160' }, labelPos: { x: 210, y: 200 } }
+                    ];
+                case 'nordic3':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 400 }, labelPos: { x: 455, y: 80 } },
+                        { type: 'polygon', color: c2, attrs: { points: '150,0 270,0 270,140 600,140 600,260 270,260 270,400 150,400 150,260 0,260 0,140 150,140' }, labelPos: { x: 455, y: 156 }, fontSize: 28 },
+                        { type: 'polygon', color: c3, attrs: { points: '180,0 240,0 240,170 600,170 600,230 240,230 240,400 180,400 180,230 0,230 0,170 180,170' }, labelPos: { x: 210, y: 200 }, fontSize: 38 }
+                    ];
+                case 'cross':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 400 }, labelPos: { x: 100, y: 90 } },
+                        { type: 'polygon', color: c2, attrs: { points: '255,80 345,80 345,155 420,155 420,245 345,245 345,320 255,320 255,245 180,245 180,155 255,155' }, labelPos: { x: 300, y: 200 } }
+                    ];
+                case 'cross_full':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 400 }, labelPos: { x: 110, y: 80 } },
+                        { type: 'polygon', color: c2, attrs: { points: '240,0 360,0 360,140 600,140 600,260 360,260 360,400 240,400 240,260 0,260 0,140 240,140' }, labelPos: { x: 300, y: 200 } }
+                    ];
+                case 'triangle_left':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 200 }, labelPos: { x: 420, y: 100 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 200, width: 600, height: 200 }, labelPos: { x: 420, y: 300 } },
+                        { type: 'polygon', color: c3, attrs: { points: '0,0 280,200 0,400' }, labelPos: { x: 95, y: 200 } }
+                    ];
+                case 'triangle_left3':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 133.4 }, labelPos: { x: 420, y: 67 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 133.4, width: 600, height: 133.2 }, labelPos: { x: 420, y: 200 } },
+                        { type: 'rect', color: c3, attrs: { x: 0, y: 266.6, width: 600, height: 133.4 }, labelPos: { x: 420, y: 333 } },
+                        { type: 'polygon', color: c4, attrs: { points: '0,0 255,200 0,400' }, labelPos: { x: 85, y: 200 } }
+                    ];
+                case 'triangle_star':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 200 }, labelPos: { x: 420, y: 100 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 200, width: 600, height: 200 }, labelPos: { x: 420, y: 300 } },
+                        { type: 'polygon', color: c3, attrs: { points: '0,0 270,200 0,400' }, labelPos: { x: 45, y: 200 }, fontSize: 32 },
+                        { type: 'polygon', color: c4, attrs: { points: starPoints(112, 200, 44, 18, 5) }, labelPos: { x: 112, y: 204 }, fontSize: 28 }
+                    ];
+                case 'diagonal':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 400 }, labelPos: { x: 120, y: 95 } },
+                        { type: 'polygon', color: c2, attrs: { points: '0,400 600,0 600,400' }, labelPos: { x: 480, y: 305 } },
+                        { type: 'polygon', color: c3, attrs: { points: '0,340 510,0 600,0 600,60 90,400 0,400' }, labelPos: { x: 300, y: 200 } }
+                    ];
+                case 'canton_stripes':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 80 }, labelPos: { x: 430, y: 40 }, fontSize: 34 },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 80, width: 600, height: 80 }, labelPos: { x: 430, y: 120 }, fontSize: 34 },
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 160, width: 600, height: 80 }, labelPos: { x: 430, y: 200 }, fontSize: 34 },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 240, width: 600, height: 80 }, labelPos: { x: 300, y: 280 }, fontSize: 34 },
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 320, width: 600, height: 80 }, labelPos: { x: 300, y: 360 }, fontSize: 34 },
+                        { type: 'rect', color: c3, attrs: { x: 0, y: 0, width: 250, height: 220 }, labelPos: { x: 60, y: 55 }, fontSize: 34 },
+                        { type: 'polygon', color: c4, attrs: { points: starPoints(125, 110, 56, 22, 5) }, labelPos: { x: 125, y: 114 }, fontSize: 32 }
+                    ];
+                case 'canton_stars':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 400 }, labelPos: { x: 440, y: 260 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 0, width: 260, height: 200 }, labelPos: { x: 52, y: 50 }, fontSize: 32 },
+                        { type: 'polygon', color: c3, attrs: { points: '105,0 155,0 155,75 260,75 260,125 155,125 155,200 105,200 105,125 0,125 0,75 105,75' }, labelPos: { x: 130, y: 100 }, fontSize: 30 },
+                        { type: 'polygon', color: c4, attrs: { points: starPoints(445, 120, 42, 17, 5) }, labelPos: { x: 445, y: 123 }, fontSize: 28 }
+                    ];
+                case 'h2_band':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 170, height: 400 }, labelPos: { x: 85, y: 200 } },
+                        { type: 'rect', color: c2, attrs: { x: 170, y: 0, width: 430, height: 200 }, labelPos: { x: 385, y: 100 } },
+                        { type: 'rect', color: c3, attrs: { x: 170, y: 200, width: 430, height: 200 }, labelPos: { x: 385, y: 300 } }
+                    ];
+                case 'v2_center':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 180, height: 400 }, labelPos: { x: 90, y: 200 } },
+                        { type: 'rect', color: c2, attrs: { x: 180, y: 0, width: 420, height: 400 }, labelPos: { x: 460, y: 200 } },
+                        { type: 'circle', color: c3, attrs: { cx: 300, cy: 200, r: 72 }, labelPos: { x: 300, y: 200 }, fontSize: 42 }
+                    ];
+                case 'quarter':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 300, height: 200 }, labelPos: { x: 150, y: 100 } },
+                        { type: 'rect', color: c2, attrs: { x: 300, y: 0, width: 300, height: 200 }, labelPos: { x: 450, y: 100 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 200, width: 300, height: 200 }, labelPos: { x: 150, y: 300 } },
+                        { type: 'rect', color: c1, attrs: { x: 300, y: 200, width: 300, height: 200 }, labelPos: { x: 450, y: 300 } }
+                    ];
+                case 'y_shape':
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 200 }, labelPos: { x: 430, y: 75 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 200, width: 600, height: 200 }, labelPos: { x: 430, y: 325 } },
+                        { type: 'polygon', color: c3, attrs: { points: '0,0 85,0 265,150 600,150 600,250 265,250 85,400 0,400' }, labelPos: { x: 380, y: 200 }, fontSize: 40 },
+                        { type: 'polygon', color: c4, attrs: { points: '0,65 170,200 0,335' }, labelPos: { x: 65, y: 200 }, fontSize: 36 }
+                    ];
+                default:
+                    return [
+                        { type: 'rect', color: c1, attrs: { x: 0, y: 0, width: 600, height: 200 }, labelPos: { x: 300, y: 100 } },
+                        { type: 'rect', color: c2, attrs: { x: 0, y: 200, width: 600, height: 200 }, labelPos: { x: 300, y: 300 } }
+                    ];
+            }
+        }
+
+        function buildRegionsAndPalette(shapes) {
+            const palette = [];
+            const numOf = (color) => {
+                const upper = color.toUpperCase();
+                let found = palette.find(p => p.color === upper);
+                if (!found) {
+                    found = {
+                        num: palette.length + 1,
+                        color: upper,
+                        textColor: getContrastText(upper)
+                    };
+                    palette.push(found);
+                }
+                return found.num;
+            };
+            const regions = shapes.map((s, idx) => ({
+                id: `r${idx}`,
+                colorNum: numOf(s.color),
+                type: s.type,
+                attrs: s.attrs,
+                labelPos: s.labelPos,
+                fontSize: s.fontSize || 46
+            }));
+            return { palette, regions };
+        }
+
+        // ==========================================
+        // 2. DỮ LIỆU ĐỦ 193 QUỐC GIA THÀNH VIÊN LHQ
+        //    [code, name, continent, layout, colors]
+        // ==========================================
+        const RAW_FLAGS = [
+            // CHÂU Á (47)
+            ['vn', 'Việt Nam', 'Châu Á', 'star_center', ['#DA251D', '#FFFF00']],
+            ['jp', 'Nhật Bản', 'Châu Á', 'circle_center', ['#FFFFFF', '#BC002D']],
+            ['kr', 'Hàn Quốc', 'Châu Á', 'circle_center', ['#FFFFFF', '#CD2E3A']],
+            ['kp', 'Triều Tiên', 'Châu Á', 'h5', ['#024FA2', '#FFFFFF', '#ED1C27']],
+            ['cn', 'Trung Quốc', 'Châu Á', 'star_center', ['#EE1C25', '#FFFF00']],
+            ['th', 'Thái Lan', 'Châu Á', 'h5', ['#A51931', '#FFFFFF', '#2D2A4A']],
+            ['la', 'Lào', 'Châu Á', 'h3_circle', ['#CE1126', '#002868', '#CE1126', '#FFFFFF']],
+            ['kh', 'Campuchia', 'Châu Á', 'h3_circle', ['#032EA1', '#E00025', '#032EA1', '#FFFFFF']],
+            ['mm', 'Myanmar', 'Châu Á', 'h3_star', ['#FECB00', '#34B233', '#EA2839', '#FFFFFF']],
+            ['id', 'Indonesia', 'Châu Á', 'h2', ['#FF0000', '#FFFFFF']],
+            ['sg', 'Singapore', 'Châu Á', 'h2', ['#EF3340', '#FFFFFF']],
+            ['my', 'Malaysia', 'Châu Á', 'canton_stripes', ['#CC0001', '#FFFFFF', '#010066', '#FFCC00']],
+            ['ph', 'Philippines', 'Châu Á', 'triangle_star', ['#0038A8', '#CE1126', '#FFFFFF', '#FCD116']],
+            ['bn', 'Brunei', 'Châu Á', 'diagonal', ['#F7E017', '#FFFFFF', '#111827']],
+            ['tl', 'Đông Timor', 'Châu Á', 'triangle_star', ['#DC241F', '#DC241F', '#FFC726', '#111827']],
+            ['in', 'Ấn Độ', 'Châu Á', 'h3_circle', ['#FF9933', '#FFFFFF', '#138808', '#000080']],
+            ['pk', 'Pakistan', 'Châu Á', 'v2_center', ['#FFFFFF', '#01411C', '#FFFFFF']],
+            ['bd', 'Bangladesh', 'Châu Á', 'circle_center', ['#006A4E', '#F42A41']],
+            ['lk', 'Sri Lanka', 'Châu Á', 'v2_center', ['#FFBE29', '#8D153A', '#EB7400']],
+            ['np', 'Nepal', 'Châu Á', 'triangle_star', ['#FFFFFF', '#FFFFFF', '#DC143C', '#003893']],
+            ['bt', 'Bhutan', 'Châu Á', 'diagonal', ['#FF4E12', '#FFD520', '#FFFFFF']],
+            ['mv', 'Maldives', 'Châu Á', 'circle_center', ['#D21034', '#007E3A']],
+            ['af', 'Afghanistan', 'Châu Á', 'v3_circle', ['#111827', '#BF0000', '#009900', '#FFFFFF']],
+            ['ir', 'Iran', 'Châu Á', 'h3_circle', ['#239F40', '#FFFFFF', '#DA0000', '#DA0000']],
+            ['iq', 'Iraq', 'Châu Á', 'h3_circle', ['#CE1126', '#FFFFFF', '#111827', '#007A3D']],
+            ['sy', 'Syria', 'Châu Á', 'h3_star', ['#CE1126', '#FFFFFF', '#111827', '#007A3D']],
+            ['jo', 'Jordan', 'Châu Á', 'triangle_star', ['#111827', '#007A3D', '#CE1126', '#FFFFFF']],
+            ['lb', 'Liban', 'Châu Á', 'h3_circle', ['#EE161F', '#FFFFFF', '#EE161F', '#00A850']],
+            ['il', 'Israel', 'Châu Á', 'h3_star', ['#0038B8', '#FFFFFF', '#0038B8', '#0038B8']],
+            ['sa', 'Ả Rập Xê Út', 'Châu Á', 'h3_wide', ['#165D31', '#FFFFFF', '#165D31']],
+            ['ae', 'UAE', 'Châu Á', 'h2_band', ['#FF0000', '#00732F', '#111827']],
+            ['qa', 'Qatar', 'Châu Á', 'v2', ['#FFFFFF', '#8D1B3D']],
+            ['bh', 'Bahrain', 'Châu Á', 'v2', ['#FFFFFF', '#CE1126']],
+            ['kw', 'Kuwait', 'Châu Á', 'triangle_left3', ['#007A3D', '#FFFFFF', '#CE1126', '#111827']],
+            ['om', 'Oman', 'Châu Á', 'h2_band', ['#DB161B', '#FFFFFF', '#008000']],
+            ['ye', 'Yemen', 'Châu Á', 'h3', ['#CE1126', '#FFFFFF', '#111827']],
+            ['tr', 'Thổ Nhĩ Kỳ', 'Châu Á', 'crescent_star', ['#E30A17', '#FFFFFF']],
+            ['cy', 'Síp', 'Châu Á', 'circle_center', ['#FFFFFF', '#D57800']],
+            ['ge', 'Gruzia', 'Châu Á', 'cross_full', ['#FFFFFF', '#FF0000']],
+            ['am', 'Armenia', 'Châu Á', 'h3', ['#D90012', '#0033A0', '#F2A800']],
+            ['az', 'Azerbaijan', 'Châu Á', 'h3_star', ['#00B5E2', '#EF3340', '#509E2F', '#FFFFFF']],
+            ['kz', 'Kazakhstan', 'Châu Á', 'circle_center', ['#00AFCA', '#FEC50C']],
+            ['uz', 'Uzbekistan', 'Châu Á', 'h3', ['#0099B5', '#FFFFFF', '#1EB53A']],
+            ['tm', 'Turkmenistan', 'Châu Á', 'v2_center', ['#D22630', '#00843D', '#FFFFFF']],
+            ['kg', 'Kyrgyzstan', 'Châu Á', 'circle_center', ['#E8112D', '#FFEF00']],
+            ['tj', 'Tajikistan', 'Châu Á', 'h3_circle', ['#CC0000', '#FFFFFF', '#006600', '#F8C300']],
+            ['mn', 'Mông Cổ', 'Châu Á', 'v3_circle', ['#DA2032', '#0066B3', '#DA2032', '#FFD900']],
+
+            // CHÂU ÂU (43)
+            ['fr', 'Pháp', 'Châu Âu', 'v3', ['#0055A4', '#FFFFFF', '#EF4135']],
+            ['de', 'Đức', 'Châu Âu', 'h3', ['#111827', '#DD0000', '#FFCE00']],
+            ['it', 'Ý', 'Châu Âu', 'v3', ['#009246', '#FFFFFF', '#CE2B37']],
+            ['es', 'Tây Ban Nha', 'Châu Âu', 'h3_wide', ['#AA151B', '#F1BF00', '#AA151B']],
+            ['pt', 'Bồ Đào Nha', 'Châu Âu', 'v2_center', ['#006600', '#FF0000', '#FFFF00']],
+            ['gb', 'Anh', 'Châu Âu', 'nordic3', ['#012169', '#FFFFFF', '#C8102E']],
+            ['ie', 'Ireland', 'Châu Âu', 'v3', ['#169B62', '#FFFFFF', '#FF883E']],
+            ['nl', 'Hà Lan', 'Châu Âu', 'h3', ['#AE1C28', '#FFFFFF', '#21468B']],
+            ['be', 'Bỉ', 'Châu Âu', 'v3', ['#111827', '#FDDA24', '#EF3340']],
+            ['lu', 'Luxembourg', 'Châu Âu', 'h3', ['#EA141D', '#FFFFFF', '#51ADDA']],
+            ['ch', 'Thụy Sĩ', 'Châu Âu', 'cross', ['#DA291C', '#FFFFFF']],
+            ['at', 'Áo', 'Châu Âu', 'h3', ['#ED2939', '#FFFFFF', '#ED2939']],
+            ['pl', 'Ba Lan', 'Châu Âu', 'h2', ['#FFFFFF', '#DC143C']],
+            ['cz', 'Cộng hòa Séc', 'Châu Âu', 'triangle_left', ['#FFFFFF', '#D7141A', '#11457E']],
+            ['sk', 'Slovakia', 'Châu Âu', 'h3_circle', ['#FFFFFF', '#0B4EA2', '#EE1C25', '#EE1C25']],
+            ['hu', 'Hungary', 'Châu Âu', 'h3', ['#CE2939', '#FFFFFF', '#477050']],
+            ['ro', 'Romania', 'Châu Âu', 'v3', ['#002B7F', '#FCD116', '#CE1126']],
+            ['bg', 'Bulgaria', 'Châu Âu', 'h3', ['#FFFFFF', '#00966E', '#D62612']],
+            ['gr', 'Hy Lạp', 'Châu Âu', 'canton_stripes', ['#0D5EAF', '#FFFFFF', '#0D5EAF', '#FFFFFF']],
+            ['se', 'Thụy Điển', 'Châu Âu', 'nordic', ['#006AA7', '#FECC00']],
+            ['no', 'Na Uy', 'Châu Âu', 'nordic3', ['#BA0C2F', '#FFFFFF', '#00205B']],
+            ['dk', 'Đan Mạch', 'Châu Âu', 'nordic', ['#C60C30', '#FFFFFF']],
+            ['fi', 'Phần Lan', 'Châu Âu', 'nordic', ['#FFFFFF', '#003580']],
+            ['is', 'Iceland', 'Châu Âu', 'nordic3', ['#02529C', '#FFFFFF', '#DC1E35']],
+            ['ru', 'Nga', 'Châu Âu', 'h3', ['#FFFFFF', '#0039A6', '#D52B1E']],
+            ['ua', 'Ukraine', 'Châu Âu', 'h2', ['#0057B7', '#FFD700']],
+            ['by', 'Belarus', 'Châu Âu', 'h2_band', ['#FFFFFF', '#C8313E', '#4AA657']],
+            ['md', 'Moldova', 'Châu Âu', 'v3_circle', ['#003DA5', '#FFD100', '#C8102E', '#8B5A2B']],
+            ['ee', 'Estonia', 'Châu Âu', 'h3', ['#0072CE', '#111827', '#FFFFFF']],
+            ['lv', 'Latvia', 'Châu Âu', 'h3_wide', ['#9E3039', '#FFFFFF', '#9E3039']],
+            ['lt', 'Litva', 'Châu Âu', 'h3', ['#FDB913', '#006A44', '#C1272D']],
+            ['rs', 'Serbia', 'Châu Âu', 'h3_circle', ['#C6363C', '#0C4076', '#FFFFFF', '#FCD116']],
+            ['hr', 'Croatia', 'Châu Âu', 'h3_circle', ['#FF0000', '#FFFFFF', '#171796', '#FF0000']],
+            ['si', 'Slovenia', 'Châu Âu', 'h3_circle', ['#FFFFFF', '#005CE6', '#ED1C24', '#005CE6']],
+            ['ba', 'Bosnia và Herzegovina', 'Châu Âu', 'diagonal', ['#002395', '#FECB00', '#FFFFFF']],
+            ['me', 'Montenegro', 'Châu Âu', 'circle_center', ['#C40308', '#D4AF37']],
+            ['mk', 'Bắc Macedonia', 'Châu Âu', 'circle_center', ['#D20000', '#FFE600']],
+            ['al', 'Albania', 'Châu Âu', 'circle_center', ['#E41E20', '#111827']],
+            ['mt', 'Malta', 'Châu Âu', 'v2', ['#FFFFFF', '#CF142B']],
+            ['mc', 'Monaco', 'Châu Âu', 'h2', ['#CE1126', '#FFFFFF']],
+            ['ad', 'Andorra', 'Châu Âu', 'v3_circle', ['#0018A8', '#FEDF00', '#D0103A', '#8B5A2B']],
+            ['li', 'Liechtenstein', 'Châu Âu', 'h2', ['#002B7F', '#CE1126']],
+            ['sm', 'San Marino', 'Châu Âu', 'h2', ['#FFFFFF', '#5EB6E4']],
+
+            // CHÂU PHI (54)
+            ['eg', 'Ai Cập', 'Châu Phi', 'h3_circle', ['#CE1126', '#FFFFFF', '#111827', '#C09300']],
+            ['za', 'Nam Phi', 'Châu Phi', 'y_shape', ['#E03C31', '#001489', '#007749', '#111827']],
+            ['ng', 'Nigeria', 'Châu Phi', 'v3', ['#008751', '#FFFFFF', '#008751']],
+            ['ke', 'Kenya', 'Châu Phi', 'h3_circle', ['#111827', '#BB0000', '#006600', '#FFFFFF']],
+            ['et', 'Ethiopia', 'Châu Phi', 'h3_star', ['#078930', '#FCDD09', '#DA121A', '#0F47AF']],
+            ['gh', 'Ghana', 'Châu Phi', 'h3_star', ['#CE1126', '#FCD116', '#006B3F', '#111827']],
+            ['ma', 'Morocco', 'Châu Phi', 'star_center', ['#C1272D', '#006233']],
+            ['dz', 'Algeria', 'Châu Phi', 'v2_center', ['#006233', '#FFFFFF', '#D21034']],
+            ['tn', 'Tunisia', 'Châu Phi', 'crescent_star', ['#E70013', '#FFFFFF']],
+            ['ly', 'Libya', 'Châu Phi', 'h3_star', ['#E70013', '#111827', '#239E46', '#FFFFFF']],
+            ['sd', 'Sudan', 'Châu Phi', 'triangle_left3', ['#D21034', '#FFFFFF', '#111827', '#007229']],
+            ['ss', 'Nam Sudan', 'Châu Phi', 'triangle_star', ['#111827', '#078930', '#0F47AF', '#FCDD09']],
+            ['ao', 'Angola', 'Châu Phi', 'h2', ['#CC092F', '#111827']],
+            ['mz', 'Mozambique', 'Châu Phi', 'triangle_star', ['#007168', '#FCE100', '#D21034', '#111827']],
+            ['zm', 'Zambia', 'Châu Phi', 'v2_center', ['#198A00', '#DE2010', '#EF7D00']],
+            ['zw', 'Zimbabwe', 'Châu Phi', 'triangle_star', ['#319208', '#FFD200', '#FFFFFF', '#DE2010']],
+            ['bw', 'Botswana', 'Châu Phi', 'h3_wide', ['#75AADB', '#111827', '#75AADB']],
+            ['na', 'Namibia', 'Châu Phi', 'diagonal', ['#003580', '#009543', '#D21034']],
+            ['tz', 'Tanzania', 'Châu Phi', 'diagonal', ['#1EB53A', '#00A3DD', '#111827']],
+            ['ug', 'Uganda', 'Châu Phi', 'h3_circle', ['#111827', '#FCDC04', '#D90000', '#FFFFFF']],
+            ['rw', 'Rwanda', 'Châu Phi', 'h3_wide', ['#00A1DE', '#FAD201', '#20603D']],
+            ['bi', 'Burundi', 'Châu Phi', 'diagonal', ['#CE1126', '#1EB53A', '#FFFFFF']],
+            ['so', 'Somalia', 'Châu Phi', 'star_center', ['#4189DD', '#FFFFFF']],
+            ['dj', 'Djibouti', 'Châu Phi', 'triangle_star', ['#6AB2E7', '#12AD2B', '#FFFFFF', '#D7141A']],
+            ['er', 'Eritrea', 'Châu Phi', 'triangle_left', ['#4189DD', '#12AD2B', '#EA0437']],
+            ['cm', 'Cameroon', 'Châu Phi', 'v3_star', ['#007A5E', '#CE1126', '#FCD116', '#FCD116']],
+            ['ci', 'Bờ Biển Ngà', 'Châu Phi', 'v3', ['#F77F00', '#FFFFFF', '#009E60']],
+            ['sn', 'Senegal', 'Châu Phi', 'v3_star', ['#00853F', '#FDEF42', '#E31B23', '#00853F']],
+            ['ml', 'Mali', 'Châu Phi', 'v3', ['#14B53A', '#FCD116', '#CE1126']],
+            ['bf', 'Burkina Faso', 'Châu Phi', 'h2', ['#EF2B2D', '#009E49']],
+            ['ne', 'Niger', 'Châu Phi', 'h3_circle', ['#E05206', '#FFFFFF', '#0DB02B', '#E05206']],
+            ['td', 'Chad', 'Châu Phi', 'v3', ['#002664', '#FECB00', '#C60C30']],
+            ['gn', 'Guinea', 'Châu Phi', 'v3', ['#CE1126', '#FCD116', '#009460']],
+            ['gw', 'Guinea-Bissau', 'Châu Phi', 'h2_band', ['#CE1126', '#FCD116', '#009E49']],
+            ['gq', 'Guinea Xích Đạo', 'Châu Phi', 'triangle_left3', ['#3E9A00', '#FFFFFF', '#E32118', '#0073CE']],
+            ['ga', 'Gabon', 'Châu Phi', 'h3', ['#009E60', '#FCD116', '#3A75C4']],
+            ['cg', 'Cộng hòa Congo', 'Châu Phi', 'diagonal', ['#009543', '#DC241F', '#FBDE4A']],
+            ['cd', 'CHDC Congo', 'Châu Phi', 'diagonal', ['#007FFF', '#007FFF', '#CE1021']],
+            ['cf', 'Trung Phi', 'Châu Phi', 'h4', ['#003082', '#FFFFFF', '#289728', '#FFCE00']],
+            ['tg', 'Togo', 'Châu Phi', 'canton_stripes', ['#006A4E', '#FFCE00', '#D21034', '#FFFFFF']],
+            ['bj', 'Benin', 'Châu Phi', 'h2_band', ['#008751', '#FCD116', '#E8112D']],
+            ['lr', 'Liberia', 'Châu Phi', 'canton_stripes', ['#BF0A30', '#FFFFFF', '#002868', '#FFFFFF']],
+            ['sl', 'Sierra Leone', 'Châu Phi', 'h3', ['#1EB53A', '#FFFFFF', '#0072C6']],
+            ['gm', 'Gambia', 'Châu Phi', 'h3', ['#CE1126', '#0C1C8C', '#3A7728']],
+            ['mr', 'Mauritania', 'Châu Phi', 'h3_wide', ['#D01C1F', '#00A95C', '#D01C1F']],
+            ['cv', 'Cape Verde', 'Châu Phi', 'h3_wide', ['#003893', '#FFFFFF', '#CF2027']],
+            ['st', 'Sao Tome và Principe', 'Châu Phi', 'triangle_left3', ['#12AD2B', '#FFCE00', '#12AD2B', '#D21034']],
+            ['mg', 'Madagascar', 'Châu Phi', 'h2_band', ['#FFFFFF', '#FC3D32', '#007E3A']],
+            ['mu', 'Mauritius', 'Châu Phi', 'h4', ['#EA2839', '#1A206D', '#FFD500', '#00A551']],
+            ['sc', 'Seychelles', 'Châu Phi', 'y_shape', ['#003F87', '#007A3D', '#D62828', '#FCD856']],
+            ['km', 'Comoros', 'Châu Phi', 'triangle_left3', ['#FFC61E', '#FFFFFF', '#CE1126', '#3D8E33']],
+            ['mw', 'Malawi', 'Châu Phi', 'h3', ['#111827', '#CE1126', '#339E35']],
+            ['ls', 'Lesotho', 'Châu Phi', 'h3_circle', ['#00209F', '#FFFFFF', '#009543', '#111827']],
+            ['sz', 'Eswatini', 'Châu Phi', 'h5', ['#3E5EB9', '#FFD900', '#B10C0C']],
+
+            // CHÂU MỸ (35)
+            ['us', 'Mỹ', 'Châu Mỹ', 'canton_stripes', ['#B22234', '#FFFFFF', '#3C3B6E', '#FFFFFF']],
+            ['ca', 'Canada', 'Châu Mỹ', 'v3_circle', ['#FF0000', '#FFFFFF', '#FF0000', '#FF0000']],
+            ['mx', 'Mexico', 'Châu Mỹ', 'v3_circle', ['#006847', '#FFFFFF', '#CE1126', '#8B5A2B']],
+            ['br', 'Brazil', 'Châu Mỹ', 'diamond', ['#009C3B', '#FFDF00', '#002776']],
+            ['ar', 'Argentina', 'Châu Mỹ', 'h3_circle', ['#74ACDF', '#FFFFFF', '#74ACDF', '#F6B40E']],
+            ['cl', 'Chile', 'Châu Mỹ', 'canton_stripes', ['#0039A6', '#FFFFFF', '#D52B1E', '#FFFFFF']],
+            ['co', 'Colombia', 'Châu Mỹ', 'h3_wide', ['#FCD116', '#003893', '#CE1126']],
+            ['pe', 'Peru', 'Châu Mỹ', 'v3', ['#D91023', '#FFFFFF', '#D91023']],
+            ['ec', 'Ecuador', 'Châu Mỹ', 'h3_circle', ['#FFD100', '#0033A0', '#EF3340', '#8B5A2B']],
+            ['bo', 'Bolivia', 'Châu Mỹ', 'h3', ['#D52B1E', '#F9E300', '#007934']],
+            ['py', 'Paraguay', 'Châu Mỹ', 'h3_circle', ['#D52B1E', '#FFFFFF', '#0038A8', '#009B3A']],
+            ['uy', 'Uruguay', 'Châu Mỹ', 'canton_stripes', ['#FFFFFF', '#0038A8', '#FFFFFF', '#FCD116']],
+            ['ve', 'Venezuela', 'Châu Mỹ', 'h3_star', ['#FCD116', '#00247D', '#CF142B', '#FFFFFF']],
+            ['gy', 'Guyana', 'Châu Mỹ', 'triangle_star', ['#009E49', '#009E49', '#FCD116', '#CE1126']],
+            ['sr', 'Suriname', 'Châu Mỹ', 'h3_star', ['#377E3F', '#B40A2D', '#377E3F', '#ECC81D']],
+            ['cu', 'Cuba', 'Châu Mỹ', 'triangle_star', ['#002A8F', '#FFFFFF', '#CF142B', '#FFFFFF']],
+            ['ht', 'Haiti', 'Châu Mỹ', 'h2', ['#00209F', '#D21034']],
+            ['do', 'Cộng hòa Dominica', 'Châu Mỹ', 'quarter', ['#002D62', '#CE1126']],
+            ['jm', 'Jamaica', 'Châu Mỹ', 'diagonal', ['#009B3A', '#111827', '#FED100']],
+            ['bs', 'Bahamas', 'Châu Mỹ', 'triangle_left3', ['#00778B', '#FFC72C', '#00778B', '#111827']],
+            ['bb', 'Barbados', 'Châu Mỹ', 'v3_star', ['#00267F', '#FFC726', '#00267F', '#111827']],
+            ['tt', 'Trinidad và Tobago', 'Châu Mỹ', 'diagonal', ['#CE1126', '#CE1126', '#111827']],
+            ['bz', 'Belize', 'Châu Mỹ', 'h3_circle', ['#D90F19', '#003F87', '#D90F19', '#FFFFFF']],
+            ['gt', 'Guatemala', 'Châu Mỹ', 'v3', ['#4997D0', '#FFFFFF', '#4997D0']],
+            ['hn', 'Honduras', 'Châu Mỹ', 'h3_star', ['#00BCE4', '#FFFFFF', '#00BCE4', '#00BCE4']],
+            ['sv', 'El Salvador', 'Châu Mỹ', 'h3_circle', ['#0F47AF', '#FFFFFF', '#0F47AF', '#FCD116']],
+            ['ni', 'Nicaragua', 'Châu Mỹ', 'h3_circle', ['#0067C6', '#FFFFFF', '#0067C6', '#FCD116']],
+            ['cr', 'Costa Rica', 'Châu Mỹ', 'h5', ['#002B7F', '#FFFFFF', '#CE1126']],
+            ['pa', 'Panama', 'Châu Mỹ', 'quarter', ['#FFFFFF', '#D21034']],
+            ['ag', 'Antigua và Barbuda', 'Châu Mỹ', 'triangle_left', ['#CE1126', '#0072C6', '#111827']],
+            ['dm', 'Dominica', 'Châu Mỹ', 'cross_full', ['#006B3F', '#FCD116']],
+            ['gd', 'Grenada', 'Châu Mỹ', 'diamond', ['#CE1126', '#FCD116', '#007A5E']],
+            ['kn', 'Saint Kitts và Nevis', 'Châu Mỹ', 'diagonal', ['#009E49', '#CE1126', '#111827']],
+            ['lc', 'Saint Lucia', 'Châu Mỹ', 'triangle_left', ['#66CCFF', '#66CCFF', '#111827']],
+            ['vc', 'Saint Vincent', 'Châu Mỹ', 'v3_circle', ['#0072C6', '#FCD116', '#009E60', '#009E60']],
+
+            // CHÂU ĐẠI DƯƠNG (14)
+            ['au', 'Úc', 'Châu Đại Dương', 'canton_stars', ['#012169', '#FFFFFF', '#E4002B', '#FFFFFF']],
+            ['nz', 'New Zealand', 'Châu Đại Dương', 'canton_stars', ['#00247D', '#FFFFFF', '#CC142B', '#CC142B']],
+            ['pg', 'Papua New Guinea', 'Châu Đại Dương', 'diagonal', ['#111827', '#CE1126', '#FCD116']],
+            ['fj', 'Fiji', 'Châu Đại Dương', 'canton_stars', ['#68BFE5', '#FFFFFF', '#CE1126', '#FFFFFF']],
+            ['sb', 'Quần đảo Solomon', 'Châu Đại Dương', 'diagonal', ['#0051BA', '#215B33', '#FCD116']],
+            ['vu', 'Vanuatu', 'Châu Đại Dương', 'y_shape', ['#D21034', '#009543', '#FDCE12', '#111827']],
+            ['ws', 'Samoa', 'Châu Đại Dương', 'canton_stars', ['#CE1126', '#002B7F', '#002B7F', '#FFFFFF']],
+            ['to', 'Tonga', 'Châu Đại Dương', 'cross', ['#C10000', '#FFFFFF']],
+            ['ki', 'Kiribati', 'Châu Đại Dương', 'h3_circle', ['#CE1126', '#003F87', '#FFFFFF', '#FCD116']],
+            ['fm', 'Micronesia', 'Châu Đại Dương', 'star_center', ['#75B2DD', '#FFFFFF']],
+            ['mh', 'Quần đảo Marshall', 'Châu Đại Dương', 'diagonal', ['#003893', '#003893', '#DD7500']],
+            ['pw', 'Palau', 'Châu Đại Dương', 'circle_center', ['#4AADD6', '#FFDE00']],
+            ['nr', 'Nauru', 'Châu Đại Dương', 'h3_star', ['#002B7F', '#FFC61E', '#002B7F', '#FFFFFF']],
+            ['tv', 'Tuvalu', 'Châu Đại Dương', 'canton_stars', ['#0099CC', '#FFFFFF', '#CE1126', '#FFCE00']]
+        ];
+
+        const FLAGS = RAW_FLAGS.map(([id, name, continent, layout, colors]) => {
+            const { palette, regions } = buildRegionsAndPalette(buildLayoutShapes(layout, colors));
+            let nameEn = id.toUpperCase();
+            try {
+                const dn = new Intl.DisplayNames(['en'], { type: 'region' });
+                nameEn = dn.of(id.toUpperCase()) || nameEn;
+            } catch (e) {}
+            return { id, name, nameEn, continent, layout, palette, regions };
+        });
+
+        const CONTINENTS = ['Tất cả', 'Châu Á', 'Châu Âu', 'Châu Phi', 'Châu Mỹ', 'Châu Đại Dương'];
+        const STATUSES = [
+            { key: 'all', label: 'Tất cả' },
+            { key: 'uncolored', label: 'Chưa tô' },
+            { key: 'colored', label: 'Đã tô ✓' }
+        ];
+
+        // ==========================================
+        // 3. TRẠNG THÁI & LƯU TRỮ LOCALSTORAGE
+        // ==========================================
+        const STORAGE_KEY = 'world_193_flags_v2';
+        let currentIndex = 0;
+        let selectedColorNum = 1;
+        let coloredRegionIds = new Set();
+        let completedFlagIds = new Set();
+        let soundEnabled = true;
+        let filterContinent = 'Tất cả';
+        let filterStatus = 'all';
+        let searchQuery = '';
+
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) completedFlagIds = new Set(JSON.parse(saved));
+        } catch (e) {
+            console.warn('Không đọc được localStorage', e);
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify([...completedFlagIds]));
+            } catch (e) {
+                console.warn('Không lưu được localStorage', e);
+            }
+        }
+
+        function getCurrentFlag() {
+            return FLAGS[currentIndex] || FLAGS[0];
+        }
+
+        function getFilteredFlags() {
+            const q = searchQuery.trim().toLowerCase();
+            return FLAGS.filter(f => {
+                if (filterContinent !== 'Tất cả' && f.continent !== filterContinent) return false;
+                if (filterStatus === 'uncolored' && completedFlagIds.has(f.id)) return false;
+                if (filterStatus === 'colored' && !completedFlagIds.has(f.id)) return false;
+                if (q && !f.name.toLowerCase().includes(q) && !f.id.toLowerCase().includes(q)) return false;
+                return true;
+            });
+        }
+
+        // ==========================================
+        // 4. ÂM THANH (WEB AUDIO) & GIỌNG ĐỌC TIẾNG VIỆT
+        // ==========================================
+        let audioCtx = null;
+
+        function ensureAudio() {
+            try {
+                if (!audioCtx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) audioCtx = new AC();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            } catch (e) {}
+            return audioCtx;
+        }
+
+        function playPopSound() {
+            if (!soundEnabled) return;
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(920, now + 0.11);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.22);
+        }
+
+        function playWrongSound() {
+            if (!soundEnabled) return;
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(200, now);
+            osc.frequency.linearRampToValueAtTime(145, now + 0.14);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.2);
+        }
+
+        function playWinSound() {
+            if (!soundEnabled) return;
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            const now = ctx.currentTime;
+            notes.forEach((freq, i) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now + i * 0.11);
+                gain.gain.setValueAtTime(0.24, now + i * 0.11);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.11 + 0.36);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + i * 0.11);
+                osc.stop(now + i * 0.11 + 0.36);
+            });
+        }
+
+        function speakCountry(name) {
+            if (!soundEnabled || !('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(name);
+                utter.lang = 'vi-VN';
+                const voices = window.speechSynthesis.getVoices();
+                const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('vi'));
+                if (viVoice) utter.voice = viVoice;
+                utter.rate = 0.92;
+                utter.pitch = 1.06;
+                window.speechSynthesis.speak(utter);
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // 5. HIỆU ỨNG PHÁO HOA GIẤY (CONFETTI)
+        // ==========================================
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const cCtx = confettiCanvas.getContext('2d');
+        let particles = [];
+        let confettiRaf = null;
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function launchConfetti() {
+            particles = [];
+            const cols = ['#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#EC4899', '#8B5CF6'];
+            for (let i = 0; i < 110; i++) {
+                particles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: Math.random() * -confettiCanvas.height * 0.4,
+                    r: Math.random() * 8 + 5,
+                    d: Math.random() * 4.5 + 2.5,
+                    color: cols[Math.floor(Math.random() * cols.length)],
+                    angle: Math.random() * Math.PI,
+                    speed: Math.random() * 0.1 + 0.04
+                });
+            }
+            if (!confettiRaf) animateConfetti();
+        }
+
+        function animateConfetti() {
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            let alive = false;
+            particles.forEach(p => {
+                p.y += p.d;
+                p.angle += p.speed;
+                p.x += Math.sin(p.angle) * 2;
+                if (p.y < confettiCanvas.height + 20) alive = true;
+                cCtx.fillStyle = p.color;
+                cCtx.fillRect(p.x, p.y, p.r, p.r * 0.6);
+            });
+            if (alive) {
+                confettiRaf = requestAnimationFrame(animateConfetti);
+            } else {
+                confettiRaf = null;
+                cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            }
+        }
+
+        // ==========================================
+        // 6. HIỂN THỊ GIAO DIỆN (RENDER)
+        // ==========================================
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const progressTextEl = document.getElementById('progress-text');
+        const progressBarFillEl = document.getElementById('progress-bar-fill');
+        const flagCounterEl = document.getElementById('flag-counter');
+        const continentBadgeEl = document.getElementById('continent-badge');
+        const countryNameEl = document.getElementById('country-name');
+        const countryNameEnEl = document.getElementById('country-name-en');
+        const flagStripEl = document.getElementById('flag-strip');
+        const sampleSvgEl = document.getElementById('sample-svg');
+        const flagSvgEl = document.getElementById('flag-svg');
+        const flagCardEl = document.getElementById('flag-card');
+        const paletteListEl = document.getElementById('palette-list');
+        const winModalEl = document.getElementById('win-modal');
+        const resetModalEl = document.getElementById('reset-modal');
+
+        function renderFlagStrip() {
+            if (!flagStripEl) return;
+            flagStripEl.innerHTML = '';
+            FLAGS.forEach((flag, idx) => {
+                const isActive = idx === currentIndex;
+                const isDone = completedFlagIds.has(flag.id);
+
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.dataset.idx = idx;
+                item.className = `relative shrink-0 w-24 sm:w-28 p-1.5 rounded-2xl border-2 flex flex-col items-center gap-1 transition active:scale-95 ${
+                    isActive
+                        ? 'bg-sky-100 border-sky-500 shadow-md'
+                        : isDone
+                            ? 'bg-emerald-50 border-emerald-300'
+                            : 'bg-slate-50 border-slate-200'
+                }`;
+
+                const thumb = document.createElement('div');
+                thumb.className = 'w-full aspect-[3/2] rounded-md overflow-hidden border border-slate-600 bg-white';
+                const miniSvg = document.createElementNS(svgNS, 'svg');
+                miniSvg.setAttribute('viewBox', '0 0 600 400');
+                miniSvg.setAttribute('class', 'w-full h-full block');
+                renderStaticFlag(miniSvg, flag);
+                thumb.appendChild(miniSvg);
+
+                const labelVi = document.createElement('div');
+                labelVi.className = 'text-[11px] font-extrabold text-slate-800 leading-tight truncate w-full text-center';
+                labelVi.textContent = flag.name;
+
+                item.appendChild(thumb);
+                item.appendChild(labelVi);
+
+                if (isDone) {
+                    const badge = document.createElement('span');
+                    badge.className = 'absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center shadow';
+                    badge.textContent = '✓';
+                    item.appendChild(badge);
+                }
+
+                item.addEventListener('click', () => {
+                    loadFlagByIndex(idx);
+                });
+
+                flagStripEl.appendChild(item);
+            });
+            scrollActiveStripItem();
+        }
+
+        function scrollActiveStripItem() {
+            if (!flagStripEl) return;
+            const activeBtn = flagStripEl.querySelector(`[data-idx="${currentIndex}"]`);
+            if (activeBtn) {
+                activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }
+        }
+
+        function renderStaticFlag(svgEl, flag) {
+            svgEl.innerHTML = '';
+            flag.regions.forEach(region => {
+                const pal = flag.palette.find(p => p.num === region.colorNum);
+                const el = document.createElementNS(svgNS, region.type);
+                for (const [k, v] of Object.entries(region.attrs)) el.setAttribute(k, v);
+                el.setAttribute('fill', pal ? pal.color : '#FFFFFF');
+                svgEl.appendChild(el);
+            });
+        }
+
+        function renderPalette(flag) {
+            paletteListEl.innerHTML = '';
+            flag.palette.forEach(item => {
+                const isSelected = item.num === selectedColorNum;
+                const btn = document.createElement('button');
+                btn.className = `w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-black border-4 transition-all duration-150 shadow-lg ${
+                    isSelected ? 'color-btn-selected border-white' : 'border-slate-300 hover:scale-105'
+                }`;
+                btn.style.backgroundColor = item.color;
+                btn.style.color = item.textColor;
+                btn.textContent = item.num;
+
+                btn.addEventListener('click', () => {
+                    ensureAudio();
+                    selectedColorNum = item.num;
+                    clearHints();
+                    renderPalette(flag);
+                });
+                paletteListEl.appendChild(btn);
+            });
+        }
+
+        function clearHints() {
+            flagSvgEl.querySelectorAll('.hint-active').forEach(el => el.classList.remove('hint-active'));
+        }
+
+        function renderInteractiveFlag(flag) {
+            flagSvgEl.innerHTML = '';
+            flag.regions.forEach(region => {
+                const isColored = coloredRegionIds.has(region.id);
+                const pal = flag.palette.find(p => p.num === region.colorNum);
+                const g = document.createElementNS(svgNS, 'g');
+
+                const shape = document.createElementNS(svgNS, region.type);
+                for (const [k, v] of Object.entries(region.attrs)) shape.setAttribute(k, v);
+                shape.setAttribute('class', 'flag-region');
+                shape.setAttribute('data-region-id', region.id);
+                shape.setAttribute('data-color-num', region.colorNum);
+                shape.setAttribute('fill', isColored ? pal.color : '#F8FAFC');
+                shape.setAttribute('stroke', '#1E293B');
+                shape.setAttribute('stroke-width', '5');
+                shape.setAttribute('stroke-linejoin', 'round');
+
+                let label = null;
+                if (!isColored) {
+                    label = document.createElementNS(svgNS, 'text');
+                    label.setAttribute('x', region.labelPos.x);
+                    label.setAttribute('y', region.labelPos.y);
+                    label.setAttribute('text-anchor', 'middle');
+                    label.setAttribute('dominant-baseline', 'central');
+                    label.setAttribute('font-size', region.fontSize || 46);
+                    label.setAttribute('font-weight', '900');
+                    label.setAttribute('fill', '#64748B');
+                    label.setAttribute('pointer-events', 'none');
+                    label.textContent = region.colorNum;
+                }
+
+                shape.addEventListener('click', () => {
+                    ensureAudio();
+                    if (coloredRegionIds.has(region.id)) return;
+
+                    if (selectedColorNum === region.colorNum) {
+                        coloredRegionIds.add(region.id);
+                        shape.classList.remove('hint-active');
+                        shape.setAttribute('fill', pal.color);
+                        if (label) label.remove();
+                        playPopSound();
+
+                        flagCardEl.classList.remove('animate-pop');
+                        void flagCardEl.offsetWidth;
+                        flagCardEl.classList.add('animate-pop');
+
+                        if (coloredRegionIds.size === flag.regions.length) {
+                            onFlagComplete(flag);
+                        }
+                    } else {
+                        playWrongSound();
+                        flagCardEl.classList.remove('animate-shake');
+                        void flagCardEl.offsetWidth;
+                        flagCardEl.classList.add('animate-shake');
+                        if (navigator.vibrate) navigator.vibrate(60);
+                    }
+                });
+
+                g.appendChild(shape);
+                if (label) g.appendChild(label);
+                flagSvgEl.appendChild(g);
+            });
+        }
+
+        function loadFlagByIndex(idx) {
+            currentIndex = (idx + FLAGS.length) % FLAGS.length;
+            const flag = getCurrentFlag();
+            coloredRegionIds.clear();
+            selectedColorNum = flag.palette[0].num;
+
+            continentBadgeEl.textContent = flag.continent;
+            countryNameEl.textContent = flag.name;
+            if (countryNameEnEl) countryNameEnEl.textContent = `(${flag.nameEn})`;
+            updateProgressUI();
+            renderFlagStrip();
+            renderStaticFlag(sampleSvgEl, flag);
+            renderPalette(flag);
+            renderInteractiveFlag(flag);
+        }
+
+        function onFlagComplete(flag) {
+            completedFlagIds.add(flag.id);
+            saveProgress();
+            updateProgressUI();
+            renderFlagStrip();
+
+            setTimeout(() => {
+                playWinSound();
+                launchConfetti();
+                document.getElementById('win-country-name').textContent = flag.name;
+                const winEnEl = document.getElementById('win-country-name-en');
+                if (winEnEl) winEnEl.textContent = `(${flag.nameEn})`;
+                renderStaticFlag(document.getElementById('win-sample-svg'), flag);
+                winModalEl.classList.remove('hidden');
+                winModalEl.classList.add('flex');
+                speakCountry(flag.name);
+            }, 260);
+        }
+
+        // ==========================================
+        // 7. NGĂN CHỌN CỜ & BỘ LỌC
+        // ==========================================
+        function renderChips() {
+            continentChipsEl.innerHTML = '';
+            CONTINENTS.forEach(c => {
+                const isActive = filterContinent === c;
+                const btn = document.createElement('button');
+                btn.className = `px-3 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border-2 transition ${
+                    isActive
+                        ? 'bg-slate-800 text-white border-slate-900'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`;
+                btn.textContent = c;
+                btn.addEventListener('click', () => {
+                    filterContinent = c;
+                    renderChips();
+                    renderFlagGrid();
+                });
+                continentChipsEl.appendChild(btn);
+            });
+
+            statusChipsEl.innerHTML = '';
+            STATUSES.forEach(s => {
+                const isActive = filterStatus === s.key;
+                const btn = document.createElement('button');
+                btn.className = `px-3 py-1 rounded-full text-xs font-extrabold whitespace-nowrap border-2 transition ${
+                    isActive
+                        ? 'bg-sky-600 text-white border-sky-700'
+                        : 'bg-white text-slate-600 border-slate-200'
+                }`;
+                btn.textContent = s.label;
+                btn.addEventListener('click', () => {
+                    filterStatus = s.key;
+                    renderChips();
+                    renderFlagGrid();
+                });
+                statusChipsEl.appendChild(btn);
+            });
+        }
+
+        function renderFlagGrid() {
+            flagGridEl.innerHTML = '';
+            const list = getFilteredFlags();
+            if (list.length === 0) {
+                flagGridEl.innerHTML = '<div class="col-span-full text-center py-8 font-bold text-slate-500">Không tìm thấy lá cờ phù hợp.</div>';
+                return;
+            }
+            list.forEach(flag => {
+                const isDone = completedFlagIds.has(flag.id);
+                const isActive = flag.id === getCurrentFlag().id;
+
+                const item = document.createElement('button');
+                item.className = `relative flex flex-col items-center gap-1.5 p-2 rounded-2xl border-2 text-center transition active:scale-95 ${
+                    isActive
+                        ? 'bg-sky-50 border-sky-500'
+                        : isDone
+                            ? 'bg-emerald-50 border-emerald-300'
+                            : 'bg-slate-50 border-slate-200'
+                }`;
+
+                const thumb = document.createElement('div');
+                thumb.className = 'w-full aspect-[3/2] rounded-lg overflow-hidden border border-slate-600 bg-white';
+                const miniSvg = document.createElementNS(svgNS, 'svg');
+                miniSvg.setAttribute('viewBox', '0 0 600 400');
+                miniSvg.setAttribute('class', 'w-full h-full block');
+                renderStaticFlag(miniSvg, flag);
+                thumb.appendChild(miniSvg);
+
+                const nameEl = document.createElement('div');
+                nameEl.className = 'text-xs font-extrabold text-slate-800 leading-tight';
+                nameEl.textContent = flag.name;
+
+                item.appendChild(thumb);
+                item.appendChild(nameEl);
+
+                if (isDone) {
+                    const badge = document.createElement('span');
+                    badge.className = 'absolute top-1 right-1 w-5 h-5 rounded-full bg-emerald-500 text-white text-xs font-black flex items-center justify-center shadow';
+                    badge.textContent = '✓';
+                    item.appendChild(badge);
+                }
+
+                item.addEventListener('click', () => {
+                    const realIdx = FLAGS.findIndex(f => f.id === flag.id);
+                    if (realIdx !== -1) loadFlagByIndex(realIdx);
+                    pickerModalEl.classList.add('hidden');
+                    pickerModalEl.classList.remove('flex');
+                });
+
+                flagGridEl.appendChild(item);
+            });
+        }
+
+        // ==========================================
+        // 8. SỰ KIỆN NÚT BẤM
+        // ==========================================
+        document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+            soundEnabled = !soundEnabled;
+            e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        document.getElementById('speak-btn').addEventListener('click', () => {
+            ensureAudio();
+            speakCountry(getCurrentFlag().name);
+        });
+
+        document.getElementById('hint-btn').addEventListener('click', () => {
+            clearHints();
+            const uncolored = Array.from(flagSvgEl.querySelectorAll('.flag-region')).filter(
+                s => !coloredRegionIds.has(s.getAttribute('data-region-id'))
+            );
+            if (uncolored.length === 0) return;
+
+            let matching = uncolored.filter(
+                s => parseInt(s.getAttribute('data-color-num'), 10) === selectedColorNum
+            );
+            if (matching.length === 0) {
+                selectedColorNum = parseInt(uncolored[0].getAttribute('data-color-num'), 10);
+                renderPalette(getCurrentFlag());
+                matching = uncolored.filter(
+                    s => parseInt(s.getAttribute('data-color-num'), 10) === selectedColorNum
+                );
+            }
+            matching.forEach(s => s.classList.add('hint-active'));
+            playPopSound();
+            setTimeout(clearHints, 2600);
+        });
+
+        document.getElementById('replay-flag-btn').addEventListener('click', () => {
+            loadFlagByIndex(currentIndex);
+        });
+
+        document.getElementById('prev-btn').addEventListener('click', () => {
+            loadFlagByIndex(currentIndex - 1);
+        });
+
+        document.getElementById('next-btn').addEventListener('click', () => {
+            loadFlagByIndex(currentIndex + 1);
+        });
+
+        document.getElementById('win-speak-btn').addEventListener('click', () => {
+            ensureAudio();
+            speakCountry(getCurrentFlag().name);
+        });
+
+        document.getElementById('win-replay-btn').addEventListener('click', () => {
+            winModalEl.classList.add('hidden');
+            winModalEl.classList.remove('flex');
+            loadFlagByIndex(currentIndex);
+        });
+
+        document.getElementById('win-next-btn').addEventListener('click', () => {
+            winModalEl.classList.add('hidden');
+            winModalEl.classList.remove('flex');
+            loadFlagByIndex(currentIndex + 1);
+        });
+
+        document.getElementById('open-reset-btn').addEventListener('click', () => {
+            resetModalEl.classList.remove('hidden');
+            resetModalEl.classList.add('flex');
+        });
+
+        document.getElementById('cancel-reset-btn').addEventListener('click', () => {
+            resetModalEl.classList.add('hidden');
+            resetModalEl.classList.remove('flex');
+        });
+
+        document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+            completedFlagIds.clear();
+            saveProgress();
+            resetModalEl.classList.add('hidden');
+            resetModalEl.classList.remove('flex');
+            loadFlagByIndex(currentIndex);
+        });
+
+        window.onload = () => {
+            loadFlagByIndex(0);
+            if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+        };
+    </script>
+</body>
+</html>
